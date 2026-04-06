@@ -1,0 +1,64 @@
+# TweetAgent Docker Compose
+# 一键启动前后端服务
+
+version: '3.8'
+
+services:
+  # ─────────────────────────────────────────
+  # 后端 API 服务
+  # ─────────────────────────────────────────
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: tweet-agent-backend
+    ports:
+      - "8000:8000"
+    # 环境变量（可从 .env 读取）
+    env_file:
+      - .env
+    environment:
+      - PYTHONIOENCODING=utf-8
+    # 重启策略：容器崩溃自动重启
+    restart: unless-stopped
+    # 健康检查
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # ─────────────────────────────────────────
+  # 前端 Web 服务
+  # ─────────────────────────────────────────
+  frontend:
+    image: nginx:alpine
+    container_name: tweet-agent-frontend
+    ports:
+      - "3000:80"
+    # 把构建好的前端复制到 nginx
+    volumes:
+      - ./frontend/dist:/usr/share/nginx/html:ro
+    # 依赖后端，启动后端后再启动前端
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  # ─────────────────────────────────────────
+  # 可选：数据库（如果有）
+  # ─────────────────────────────────────────
+  # postgres:
+  #   image: postgres:15-alpine
+  #   container_name: tweet-agent-db
+  #   ports:
+  #     - "5432:5432"
+  #   environment:
+  #     POSTGRES_USER: tweetagent
+  #     POSTGRES_PASSWORD: your_password
+  #   volumes:
+  #     - db-data:/var/lib/postgresql/data
+
+# # 数据卷（如果有）
+# volumes:
+#   db-data:
